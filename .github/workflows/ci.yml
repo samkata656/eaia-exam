@@ -1,0 +1,127 @@
+# Pull requests: lint, type-check, unit tests, workflow drift check, production build,
+# Docker image builds (no push) and a Playwright smoke test against a real Postgres.
+# Every action is pinned to a full commit SHA (comment = the tag it was resolved from).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, types, unit tests, build
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - name: n8n workflows are in sync with prompts/ and rules.js
+        run: node ../scripts/build-workflows.mjs --check
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  docker:
+    name: Build images (no push)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: app
+            context: web
+            file: web/Dockerfile
+          - image: n8n
+            context: .
+            file: infra/n8n/Dockerfile
+          - image: postgres
+            context: infra/postgres
+            file: infra/postgres/Dockerfile
+          - image: backup
+            context: infra/backup
+            file: infra/backup/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          platforms: linux/amd64
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  e2e:
+    name: Playwright smoke test
+    runs-on: ubuntu-24.04
+    needs: test
+    defaults:
+      run:
+        working-directory: web
+    env:
+      CI_PG_PASSWORD: ci-postgres-pw
+      DATABASE_URL: postgres://app:ci-app-pw@127.0.0.1:5432/hometech
+      BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789
+      BETTER_AUTH_URL: http://localhost:3000
+      FILE_SIGNING_SECRET: ci-only-file-secret-0123456789abcdef
+      N8N_BASE_URL: http://127.0.0.1:5679
+      N8N_WEBHOOK_HEADER_NAME: X-HomeTech-Key
+      N8N_WEBHOOK_SECRET: ci-webhook-secret
+      UPLOAD_DIR: /tmp/uploads
+      SEED_AGENT_EMAIL: agent@hometech.example
+      SEED_AGENT_PASSWORD: ci-agent-password
+      SEED_MANAGER_EMAIL: manager@hometech.example
+      SEED_MANAGER_PASSWORD: ci-manager-password
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Start Postgres (same image + init scripts as production)
+        working-directory: infra/postgres
+        run: |
+          docker build -t ht-postgres .
+          docker run -d --name pg -p 5432:5432 \
+            -e POSTGRES_PASSWORD="$CI_PG_PASSWORD" -e APP_DB_PASSWORD=ci-app-pw \
+            -e N8N_DB_PASSWORD=ci-n8n-pw -e N8N_RW_PASSWORD=ci-rw-pw -e ASSISTANT_RO_PASSWORD=ci-ro-pw ht-postgres
+          for i in $(seq 1 30); do docker exec pg pg_isready -U postgres -d hometech && break; sleep 2; done
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsx scripts/migrate.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: web/playwright-report
+          retention-days: 7
