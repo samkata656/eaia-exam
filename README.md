@@ -213,6 +213,23 @@ Then in Portainer: stack `hometech` → set `APP_VERSION=1.0.1` → *Update the 
 | *Info:* commit e-mail would be public | **fixed** – history rewritten to the GitHub noreply address before the first push |
 | *Info:* no secret scanning in CI | **fixed** – pinned gitleaks job; full history scan: no leaks |
 
+**CSO audit of the live server** (`/cso` run by an agent over SSH on the droplet, 28 Nov 2026, stack v1.1.3, daily mode =
+only findings ≥ 8/10 confidence): **no findings reached the bar.** Trend vs. the previous day's audit: **↑ improving** –
+4 resolved (public staff login codes replaced by Better Auth, old stack + its secrets removed, pending reboot done, `:latest`
+tags replaced by pinned `APP_VERSION`), 1 half-fixed, 0 new.
+
+| Below the bar | Status |
+|---|---|
+| Portainer 9443 listens on all interfaces (6/10) | covered by the DO Cloud Firewall: 9443 only from my IP (screenshot in the submission) |
+| n8n editor public, owner without MFA (5/10) | editor behind login, `/webhook/` blocked from outside; next step: n8n MFA for the owner account |
+| `deploy` has NOPASSWD sudo, X11 forwarding on (4/10) | X11 forwarding **turned off** (`sshd -T`: `x11forwarding no`); NOPASSWD sudo kept (standard cloud-init `deploy` user for a test server) |
+| 2 pending package updates (3/10) | handled by unattended-upgrades |
+
+Confirmed in good shape by that audit: Postgres on an `internal` network, only NPM publishes ports; app read-only + non-root,
+`no-new-privileges` everywhere; every n8n webhook on Header Auth, env access blocked in nodes, signed Telegram resume URLs;
+server-side staff/manager checks, signed photo URLs, spoof-proof rate limits; SHA-pinned CI with gitleaks; SSH key-only with
+fail2ban and unattended-upgrades; nightly local + off-site backups with a tested restore.
+
 **Security review of every change after the first push.** The built-in `/security-review` only reviews a branch's diff
 against its remote, and the whole project was already on `main` when the remote existed. So every later change went through a
 pull request with an automated **Codex code + security review** (`@codex review`, see `.github/pull_request_template.md`):
