@@ -1,0 +1,47 @@
+#cloud-config
+# Reference cloud-init used for the droplet (DigitalOcean -> Create Droplet -> Advanced -> User data).
+# Region: Frankfurt (fra1), Ubuntu 24.04 LTS, SSH-key authentication only.
+# Replace the ssh_authorized_keys entry with your own PUBLIC key before using it.
+disable_root: true
+ssh_pwauth: false
+
+users:
+  - name: deploy
+    groups: [sudo, docker]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAA...REPLACE_WITH_YOUR_PUBLIC_KEY deploy
+
+package_update: true
+package_upgrade: true
+packages:
+  - unattended-upgrades
+  - apt-listchanges
+  - fail2ban
+  - ca-certificates
+  - curl
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/99-hardening.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PubkeyAuthentication yes
+      AllowUsers deploy
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+  - path: /etc/docker/daemon.json
+    content: |
+      { "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" }, "no-new-privileges": true }
+
+runcmd:
+  - curl -fsSL https://get.docker.com | sh
+  - usermod -aG docker deploy
+  - systemctl enable --now docker fail2ban unattended-upgrades
+  - mkdir -p /opt/hometech/env && chown -R deploy:deploy /opt/hometech && chmod 700 /opt/hometech/env
+  - systemctl restart ssh

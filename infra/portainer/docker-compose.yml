@@ -1,0 +1,26 @@
+# Standalone Portainer CE – deliberately NOT part of the `hometech` stack.
+# A stack that contains Portainer would restart Portainer in the middle of its own
+# "Update the stack / Re-pull image" release, so Portainer lives on its own and manages the app stack.
+#
+#   sudo mkdir -p /opt/hometech/env && sudo chown -R deploy:deploy /opt/hometech && chmod 700 /opt/hometech/env
+#   docker compose -f infra/portainer/docker-compose.yml up -d
+#
+# Port 9443 is published, but the DigitalOcean Cloud Firewall only allows it from the admin IP.
+name: portainer
+
+services:
+  portainer:
+    image: portainer/portainer-ce:2.45.4-alpine
+    restart: unless-stopped
+    command: ["--http-disabled"]
+    ports:
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+      # Compose `env_file:` paths are read by Portainer itself, so it must see the server's secret files.
+      - /opt/hometech/env:/opt/hometech/env:ro
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  portainer_data: {}

@@ -130,6 +130,25 @@ RCLONE_CONFIG_SPACES_ACL=private
 `,
 };
 
+// --example: write committed *.env.example files – every generated secret blanked, defaults kept.
+if (args.includes("--example")) {
+  const secrets = Object.values(s);
+  for (const [name, body] of Object.entries(files)) {
+    const blank = body
+      .split("\n")
+      .map((line) => {
+        const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
+        if (!m) return line;
+        const [, key, value] = m;
+        return secrets.some((x) => value.includes(x)) ? `${key}=` : line;
+      })
+      .join("\n");
+    writeFileSync(join(outDir, `${name}.example`), blank);
+    console.log(`wrote  ${join(outDir, `${name}.example`)}`);
+  }
+  process.exit(0);
+}
+
 mkdirSync(outDir, { recursive: true });
 for (const [name, body] of Object.entries(files)) {
   const path = join(outDir, name);
