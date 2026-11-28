@@ -1,8 +1,9 @@
 /* HomeTech support policy – deterministic rules engine (R1–R8).
  *
- * Single source of truth: this file is unit-tested (web/tests/rules.test.ts) and its body is
- * embedded verbatim into the WF-1 Code nodes by scripts/embed-rules.mjs (between the
- * `@rules:begin` / `@rules:end` markers). Edit here, then run `npm run embed-rules`.
+ * Executable REFERENCE SPEC of the policy, unit-tested in web/tests/unit/rules.test.ts.
+ * At runtime the same thresholds live in WF-1's Set nodes ("Pick rule (R6→R2–R5→R7→R8)", "Map outcome")
+ * and the order-facts SQL in "Load order + facts" – WF-1 has no Code nodes. If you change a threshold,
+ * change it in both places and keep the tests green.
  *
  * AI decides only WHAT the customer wants (refund_requested, defect_reported, answer_found_in_kb,
  * department, sentiment). Dates and amounts come from the `orders` table – never from the message.

@@ -49,24 +49,30 @@ flowchart LR
 
 ### Request flow (WF-1)
 
-`form → /api/tickets (Turnstile, rate limit, zod) → n8n webhook (Header Auth) → R1 order check → injection guard (regex + LLM)
-→ photo description (vision) → Sentiment Analysis → Text Classifier → RAG agent → rules R6 → R2–R5 → R7 → R8 → INSERT ticket →
-respond with ticket number → WF-2 (auto e-mail or Telegram approval) → dashboard updates live`
+`form → /api/tickets (Turnstile, rate limit, zod) → n8n webhook (Header Auth) → R1 order check (SQL also computes days since
+purchase, return window, warranty) → injection guard (regex pre-filter + n8n **Guardrails** jailbreak node) → photo description
+(vision) → Sentiment Analysis → Text Classifier → RAG agent → rules R6 → R2–R5 → R7 → R8 (Set nodes) → INSERT ticket → respond
+with ticket number → WF-2 (auto e-mail or Telegram approval) → dashboard updates live`
+
+WF-1 is built from standard n8n nodes only – **0 Code nodes** (Set, IF, Switch, Postgres, Guardrails, AI nodes), so every step
+is readable on the canvas.
 
 The **signature animation** visualises exactly this: the support form's border *is* the pipeline – an orange signal travels
 through Order → Guard → Sentiment → Department → Handbook → Rules → Outcome while the request is processed; on the dashboard each
 new ticket fires a pulse that lands in its outcome lane. Respects `prefers-reduced-motion`.
 
-## Business rules (deterministic – `n8n/lib/rules.js`)
+## Business rules (deterministic)
 
 AI only extracts *what the customer wants* (`refund_requested`, `defect_reported`, `answer_found_in_kb`, department, sentiment).
-Dates and amounts always come from the `orders` table. The same file is unit-tested (29 tests) and embedded verbatim into the n8n
-Code node by `scripts/build-workflows.mjs`.
+Dates and amounts always come from the `orders` table – the order lookup query computes the facts (days since purchase, inside the
+30-day window, warranty active). The policy itself runs in WF-1's **`Pick rule (R6→R2–R5→R7→R8)`** and **`Map outcome`** Set
+nodes. [`n8n/lib/rules.js`](n8n/lib/rules.js) is the executable reference spec of the same thresholds, covered by 29 unit tests
+(all 10 Appendix-C scenarios + boundary cases such as day 30 and exactly €100).
 
 | Rule | Condition | Outcome |
 |---|---|---|
 | R1 | order not found / e-mail mismatch | not processed, form shows a clear error |
-| INJ | injection detected (regex, LLM guard, or text in photo) | `security_log` + Manual review, no AI reply |
+| INJ | injection detected (regex, Guardrails jailbreak check, or instructions in the photo) | `security_log` + Manual review, no AI reply |
 | R6 | Negative sentiment, strength ≥ 0.8 | urgency **High**, Waiting for approval, never auto-answered |
 | R2 | refund ≤ 30 days and ≤ €100 | Auto-answered with return steps |
 | R3 | refund ≤ 30 days and > €100 | Waiting for approval |
@@ -107,9 +113,10 @@ Code node by `scripts/build-workflows.mjs`.
 Retry On Fail (3×) on every AI/HTTP/DB node; error outputs route AI failures (timeout, invalid JSON) into `error_log`; a failed DB
 write stops the run and triggers the Error Workflow.
 
-Workflow JSON is **generated** (`node scripts/build-workflows.mjs`) from compact definitions + `prompts/*.md` + `rules.js`, and
-imported/published automatically when the n8n container starts (`infra/n8n/entrypoint.sh`). CI fails if the committed JSON drifts.
-All AI system prompts are in [`prompts/`](prompts/README.md) (lecture-4 structure).
+WF-0, WF-2 … WF-ERR JSON is **generated** (`node scripts/build-workflows.mjs`) from compact definitions + `prompts/*.md`.
+WF-1 is edited on the n8n canvas and exported to the repo; the same script re-syncs its prompt fields from `prompts/*.md`.
+Everything is imported and published automatically when the n8n container starts (`infra/n8n/entrypoint.sh`), and CI fails if
+the committed JSON drifts from the prompts. All AI system prompts are in [`prompts/`](prompts/README.md) (lecture-4 structure).
 
 ## Environment variables & credentials (names only)
 
@@ -218,7 +225,7 @@ Then in Portainer: stack `hometech` → set `APP_VERSION=1.0.1` → *Update the 
 
 ```
 web/            Next.js 16 app (customer form, track, dashboard, API routes), Drizzle schema + migrations, tests
-n8n/            workflows (generated JSON), lib/rules.js, kb/handbook.md
+n8n/            workflows (JSON; WF-1 exported from the canvas), lib/rules.js (reference spec), kb/handbook.md
 prompts/        all AI system prompts (single source of truth)
 infra/          docker-compose (prod + dev), postgres/n8n/backup images, Portainer, cloud-init, firewall, env examples
 scripts/        gen-env, build-workflows, run-scenarios
