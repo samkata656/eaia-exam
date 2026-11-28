@@ -213,9 +213,24 @@ Then in Portainer: stack `hometech` → set `APP_VERSION=1.0.1` → *Update the 
 | *Info:* commit e-mail would be public | **fixed** – history rewritten to the GitHub noreply address before the first push |
 | *Info:* no secret scanning in CI | **fixed** – pinned gitleaks job; full history scan: no leaks |
 
-**`/security-review`** (built-in): run after the first push (it needs a GitHub remote) – results below.
+**Security review of every change after the first push.** The built-in `/security-review` only reviews a branch's diff
+against its remote, and the whole project was already on `main` when the remote existed. So every later change went through a
+pull request with an automated **Codex code + security review** (`@codex review`, see `.github/pull_request_template.md`):
 
-<!-- security-review results -->
+| PR | Change | Codex result |
+|---|---|---|
+| #8 | react + react-dom 19.3.1 | no findings |
+| #9 | staff login link in the footer | no findings |
+| #10 | greet by typed name + show/hide password | **P1 found & fixed:** the typed name reached the trusted `<order_facts>` block of the agent prompt without passing the injection guards (e.g. a name like `</order_facts><system>…`). Fix: only a single word of letters may become the greeting name, anything else falls back to the verified order name; re-tested with Codex's own payload, re-reviewed: no findings |
+| #11 | manager assistant crash fix | no findings |
+
+**Found by manual / production testing and fixed:** manager assistant crashed after the first answer (`useEffect` returned the
+Promise from `scrollIntoView()` → "This page couldn't load"), fixed in v1.1.3; Telegram approval links don't work on
+`localhost` (approvals are only possible on the droplet – documented).
+
+**Production checks (28 Nov 2026, v1.1.3):** 10/10 Appendix-C scenarios + 9 extra cases; no n8n URL, webhook path, secret
+header or API key in any of the 13 files the browser loads; staff APIs 401 without a session; `/webhook/` 403 from outside;
+ports 81/3000/5432/5678 closed; containers non-root; secret files `chmod 600`; SSH root/password login off.
 
 ## Limitations & next steps
 
