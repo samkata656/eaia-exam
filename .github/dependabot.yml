@@ -1,15 +1,40 @@
+# Weekly dependency updates: minor + patch grouped into ONE PR per ecosystem.
+# Major versions are ignored here and upgraded deliberately (e.g. Node, Postgres, ESLint majors).
+# react + react-dom are always bumped together (a PR that bumps only one fails the build).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: npm
     directory: /web
     schedule:
       interval: weekly
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
+    groups:
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: docker
     directories: [/web, /infra/n8n, /infra/postgres, /infra/backup]
     schedule:
       interval: weekly
+    groups:
+      images:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
