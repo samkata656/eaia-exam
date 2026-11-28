@@ -1,8 +1,8 @@
-# gitleaks config – default rules plus allowlist for known non-secrets.
+# gitleaks config – default rules plus allowlists for known non-secrets.
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Cloudflare Turnstile public test keys and CI-only throwaway values"
 regexes = [
   '''1x0000000000000000000000000000000AA''',
@@ -12,3 +12,8 @@ regexes = [
 paths = [
   '''web/package-lock\.json''',
 ]
+
+# Empty "KEY=" lines in *.env.example files (values are blanked by scripts/gen-env.mjs --example)
+[[allowlists]]
+description = "blank env assignments (the generic rule captures the next key name as the 'secret')"
+regexes = ['''^[A-Z][A-Z0-9_]*=?$''']
