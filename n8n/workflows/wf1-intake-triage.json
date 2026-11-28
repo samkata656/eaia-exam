@@ -318,7 +318,7 @@
               "id": "f0e28d18-a49d-5324-712d-1271f976be6b",
               "name": "first_name",
               "type": "string",
-              "value": "={{ String($('Normalize input').first().json.name || $json.customer_name).trim().split(/\\s+/)[0] }}"
+              "value": "={{ /^[A-Za-zÀ-ÖØ-öø-ÿА-Яа-яЁёЇїІіЄєҐґ][A-Za-zÀ-ÖØ-öø-ÿА-Яа-яЁёЇїІіЄєҐґ'’-]{0,39}$/.test(String($('Normalize input').first().json.name || '').trim().split(/\\s+/)[0]) ? String($('Normalize input').first().json.name).trim().split(/\\s+/)[0] : String($json.customer_name || '').trim().split(/\\s+/)[0] }}"
             }
           ]
         },
