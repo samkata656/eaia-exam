@@ -50,7 +50,7 @@ flowchart LR
 ### Request flow (WF-1)
 
 `form → /api/tickets (Turnstile, rate limit, zod) → n8n webhook (Header Auth) → R1 order check (SQL also computes days since
-purchase, return window, warranty) → injection guard (regex pre-filter + n8n **Guardrails** jailbreak node) → photo description
+purchase, return window, warranty) → injection guard (regex pre-filter + n8n **Guardrails** jailbreak check, threshold 0.6) → photo description
 (vision) → Sentiment Analysis → Text Classifier → RAG agent → rules R6 → R2–R5 → R7 → R8 (Set nodes) → INSERT ticket → respond
 with ticket number → WF-2 (auto e-mail or Telegram approval) → dashboard updates live`
 
@@ -68,6 +68,8 @@ Dates and amounts always come from the `orders` table – the order lookup query
 30-day window, warranty active). The policy itself runs in WF-1's **`Pick rule (R6→R2–R5→R7→R8)`** and **`Map outcome`** Set
 nodes. [`n8n/lib/rules.js`](n8n/lib/rules.js) is the executable reference spec of the same thresholds, covered by 29 unit tests
 (all 10 Appendix-C scenarios + boundary cases such as day 30 and exactly €100).
+`web/tests/unit/wf1-rules-sync.test.ts` evaluates the **real Set-node expressions** from the WF-1 JSON against `rules.js` for
+1,200 signal combinations, so the workflow and the spec cannot drift apart without CI failing.
 
 | Rule | Condition | Outcome |
 |---|---|---|

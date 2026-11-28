@@ -1,9 +1,10 @@
-/* HomeTech support policy – deterministic rules engine (R1–R8).
+/* HomeTech support policy – deterministic rules engine (R1–R8): the REFERENCE SPEC.
  *
- * Executable REFERENCE SPEC of the policy, unit-tested in web/tests/unit/rules.test.ts.
- * At runtime the same thresholds live in WF-1's Set nodes ("Pick rule (R6→R2–R5→R7→R8)", "Map outcome")
- * and the order-facts SQL in "Load order + facts" – WF-1 has no Code nodes. If you change a threshold,
- * change it in both places and keep the tests green.
+ * WF-1 runs without Code nodes: the live policy is the `Pick rule (R6→R2–R5→R7→R8)` and `Map outcome`
+ * Set-node expressions in n8n/workflows/wf1-intake-triage.json (order facts come from SQL there).
+ * This file is the readable spec, unit-tested in web/tests/unit/rules.test.ts, and
+ * web/tests/unit/wf1-rules-sync.test.ts evaluates the workflow's real expressions against it for every
+ * signal combination – change both together or CI fails.
  *
  * AI decides only WHAT the customer wants (refund_requested, defect_reported, answer_found_in_kb,
  * department, sentiment). Dates and amounts come from the `orders` table – never from the message.
