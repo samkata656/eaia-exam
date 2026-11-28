@@ -1,0 +1,353 @@
+{
+  "id": "htWfReply000001",
+  "name": "HT · WF-2 Reply & human approval",
+  "active": false,
+  "nodes": [
+    {
+      "id": "68d52b2c-85ef-b415-8dbd-aa6b6964538d",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -300
+      ],
+      "parameters": {
+        "content": "## WF-2 – Reply & human approval\nCalled by WF-1 (no wait).\n- **Waiting for approval** → Telegram *Send and Wait* with a custom form (decision, edited reply prefilled with the AI draft, comment) → update ticket → Gmail.\n- **Auto-answered / Rejected** → Gmail right away.\n\nEmail failures are logged to `error_log` and the ticket goes to Manual review.",
+        "width": 460,
+        "height": 240,
+        "color": 7
+      }
+    },
+    {
+      "id": "47f33189-9496-e2b4-08d8-7f96243117dd",
+      "name": "From WF-1",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "295be78e-2ee8-5f0b-392a-69559e6fb7e5",
+      "name": "Needs approval?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.ticket.status === 'Waiting for approval' ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "b8b0331c-1318-1678-a1fe-6c0e8a134396",
+      "name": "Ask staff on Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        460,
+        -120
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendAndWait",
+        "chatId": "__HT_TELEGRAM_CHAT_ID__",
+        "message": "={{ '🔶 Approval needed · ' + $json.ticket.ticket_no + ' · ' + $json.ticket.urgency + ' urgency\\n' + 'Rule ' + $json.decision.rule + ': ' + $json.decision.reason + '\\n\\n' + 'Customer: ' + $json.ticket.customer_name + ' (' + $json.ticket.order_no + ')\\n' + 'Dept: ' + ($json.ticket.department || '-') + ' · Sentiment: ' + ($json.ticket.sentiment || '-') + ' ' + ($json.ticket.sentiment_strength ?? '') + '\\n' + 'Summary: ' + ($json.ticket.ai_summary || '-') + '\\n\\n' + 'Message: ' + $json.ticket.message.slice(0, 600) }}",
+        "responseType": "customForm",
+        "defineForm": "json",
+        "jsonOutput": "={{ JSON.stringify([ { fieldLabel: 'Decision', fieldType: 'dropdown', requiredField: true, fieldOptions: { values: [ { option: 'Approve & send' }, { option: 'Reject' } ] } }, { fieldLabel: 'Reply to customer', fieldType: 'textarea', defaultValue: $json.ticket.ai_draft || '' }, { fieldLabel: 'Comment (internal)', fieldType: 'textarea' } ]) }}",
+        "options": {
+          "messageButtonLabel": "Review & decide",
+          "responseFormTitle": "={{ 'HomeTech · ' + $json.ticket.ticket_no }}",
+          "responseFormDescription": "={{ 'AI draft is prefilled – edit if needed. ' + $json.decision.reason }}",
+          "responseFormButtonLabel": "Submit decision",
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "htTelegram00001",
+          "name": "HomeTech Telegram Bot"
+        }
+      },
+      "webhookId": "7c2d9e10-ht-approval",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "82db8798-5217-e2b3-b85a-ffdde35aaee2",
+      "name": "Apply decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        -120
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('From WF-1').first().json;\nconst d = $input.first().json.data || {};\nconst approved = String(d['Decision'] || '').startsWith('Approve');\nconst edited = String(d['Reply to customer'] || '').trim();\nconst comment = String(d['Comment (internal)'] || '').trim();\nconst reply = edited || ctx.ticket.ai_draft || '';\nconst send = approved ? !!reply : !!edited; // reject without text = no email, human follows up\nconst status = approved ? 'Approved & sent' : 'Rejected';\nconst reason = (approved ? 'Approved in Telegram' : 'Rejected in Telegram') + (comment ? ' – ' + comment : '') + (!send ? ' (no email sent)' : '');\nreturn [{ json: { ...ctx, ticket: { ...ctx.ticket, final_reply: send ? reply : null, status, status_reason: reason }, send, handledBy: 'Telegram approval' } }];"
+      }
+    },
+    {
+      "id": "7c29ae69-6dcb-8bda-195b-e68823c363d1",
+      "name": "Auto reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        120
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $input.first().json;\nreturn [{ json: { ...ctx, send: !!ctx.ticket.final_reply, handledBy: 'AI (automatic, ' + ctx.decision.rule + ')' } }];"
+      }
+    },
+    {
+      "id": "2d52274a-338c-1368-0057-9fc4c62029f9",
+      "name": "Send email?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        940,
+        0
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.send ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "add98a04-bded-e243-5abd-05cae5d32041",
+      "name": "Email customer",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1180,
+        -100
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.ticket.customer_email }}",
+        "subject": "={{ ({ bg: 'Отговор на запитване ', en: 'Reply to your request ', de: 'Antwort auf Ihre Anfrage ' }[$json.ticket.language] || 'Reply to your request ') + $json.ticket.ticket_no + ' · HomeTech' }}",
+        "emailType": "text",
+        "message": "={{ $json.ticket.final_reply }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "HomeTech Support"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "htGmail00000001",
+          "name": "HomeTech Gmail"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d3f59cbd-8906-1525-50c3-c239dc6ed237",
+      "name": "Mark replied",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1420,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tickets SET status = $2::ticket_status, final_reply = $3, status_reason = COALESCE($4, status_reason), handled_by = $5, replied_at = now() WHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [ $('Send email?').item.json.ticket.id, $('Send email?').item.json.ticket.status, $('Send email?').item.json.ticket.final_reply, $('Send email?').item.json.ticket.status_reason, $('Send email?').item.json.handledBy ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "htPgRw000000001",
+          "name": "HomeTech Postgres (n8n_rw)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "0d0c0255-61bc-0962-a2ad-a93d3d51310d",
+      "name": "Save decision (no email)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1180,
+        120
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tickets SET status = $2::ticket_status, status_reason = $3, handled_by = $4 WHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [ $json.ticket.id, $json.ticket.status, $json.ticket.status_reason, $json.handledBy ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "htPgRw000000001",
+          "name": "HomeTech Postgres (n8n_rw)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "2200407d-94ae-50f3-a6c0-63298e9801d8",
+      "name": "Email failed → log",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1420,
+        120
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH e AS (INSERT INTO error_log (workflow, node, message, execution_id) VALUES ($1, 'Email customer', $2, $3)) UPDATE tickets SET status = 'Manual review', status_reason = 'Email could not be sent: ' || $2 WHERE id = $4::uuid;",
+        "options": {
+          "queryReplacement": "={{ [ $workflow.name, String($json.error?.message || $json.error || 'unknown').slice(0, 400), $execution.id, $('Send email?').item.json.ticket.id ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "htPgRw000000001",
+          "name": "HomeTech Postgres (n8n_rw)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "From WF-1": {
+      "main": [
+        [
+          {
+            "node": "Needs approval?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs approval?": {
+      "main": [
+        [
+          {
+            "node": "Ask staff on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Auto reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask staff on Telegram": {
+      "main": [
+        [
+          {
+            "node": "Apply decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply decision": {
+      "main": [
+        [
+          {
+            "node": "Send email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auto reply": {
+      "main": [
+        [
+          {
+            "node": "Send email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email?": {
+      "main": [
+        [
+          {
+            "node": "Email customer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save decision (no email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email customer": {
+      "main": [
+        [
+          {
+            "node": "Mark replied",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email failed → log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "htWfError000001",
+    "timezone": "Europe/Sofia",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "versionId": "79483046-aa2e-6446-69a1-fb524137651f"
+}

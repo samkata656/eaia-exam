@@ -1,0 +1,366 @@
+{
+  "id": "htWfIngest00001",
+  "name": "HT · WF-0 Knowledge base ingest",
+  "active": true,
+  "nodes": [
+    {
+      "id": "737fea59-5b67-4978-eb66-cd9dbf9be591",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -260
+      ],
+      "parameters": {
+        "content": "## WF-0 – Knowledge base ingest\nLoads `n8n/kb/handbook.md` (Appendix A), splits it per section, embeds with OpenAI and stores the chunks in `kb_documents` (PGVector).\n\n**Idempotent:** deletes all rows with `metadata.source = hometech-handbook` first, so re-runs never create duplicates.",
+        "width": 440,
+        "height": 220,
+        "color": 7
+      }
+    },
+    {
+      "id": "45cd6518-d56a-5842-a898-f47233098be2",
+      "name": "Run manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "9daaef0e-49c9-2c8c-0884-05691530e013",
+      "name": "Webhook (re-ingest)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ht-ingest",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "webhookId": "5a6f0c1e-ht-ingest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "htHdrAuth000001",
+          "name": "HomeTech Webhook Header Auth"
+        }
+      }
+    },
+    {
+      "id": "9c6d56ca-af9d-ed1c-4084-8ab18f5bc251",
+      "name": "Read handbook",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        100
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "/opt/hometech/kb/handbook.md",
+        "options": {}
+      }
+    },
+    {
+      "id": "62347846-d4e2-4e54-4b7a-e71e63056718",
+      "name": "Delete old chunks",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        720,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM kb_documents WHERE metadata->>'source' = 'hometech-handbook';",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "htPgRw000000001",
+          "name": "HomeTech Postgres (n8n_rw)"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "820a0bbe-7904-d0f9-8ad9-b4497eba620f",
+      "name": "File to text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "operation": "text",
+        "destinationKey": "markdown",
+        "options": {}
+      }
+    },
+    {
+      "id": "d9737e16-aafc-1a49-2961-3ab451be3716",
+      "name": "Split into sections",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// One chunk per handbook section (## ...) and per FAQ entry (### ...), with section metadata.\nconst md = String($('File to text').first().json.markdown || '').replace(/\\r\\n/g, '\\n');\nconst out = [];\nlet section = null, buf = [];\nconst flush = () => { const text = buf.join('\\n').trim(); if (section && text) out.push({ json: { section, text: section + '\\n' + text, source: 'hometech-handbook' } }); buf = []; };\nlet parent = '';\nfor (const line of md.split('\\n')) {\n  if (line.startsWith('## ')) { flush(); parent = line.slice(3).trim(); section = parent; continue; }\n  if (line.startsWith('### ')) { flush(); section = parent + ' – ' + line.slice(4).trim(); continue; }\n  if (line.startsWith('# ')) continue;\n  buf.push(line);\n}\nflush();\nif (!out.length) throw new Error('Handbook is empty – nothing to ingest');\nreturn out.map((o, i) => ({ json: { ...o.json, chunk: i } }));"
+      }
+    },
+    {
+      "id": "24c638f1-9b57-0d3f-36fd-a3d9981933ae",
+      "name": "Store in kb_documents",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.4,
+      "position": [
+        1220,
+        100
+      ],
+      "parameters": {
+        "mode": "insert",
+        "tableName": "kb_documents",
+        "embeddingBatchSize": 50,
+        "options": {
+          "skipInitializationCheck": true
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "htPgRw000000001",
+          "name": "HomeTech Postgres (n8n_rw)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "e6d40688-a18e-385c-2524-bd88374b0e95",
+      "name": "OpenAI embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1140,
+        320
+      ],
+      "parameters": {
+        "model": "__HT_EMBEDDING_MODEL__",
+        "options": {
+          "dimensions": 1536
+        }
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "htOpenAi0000001",
+          "name": "HomeTech OpenAI"
+        }
+      }
+    },
+    {
+      "id": "ea8e105a-66f7-012f-1b22-5b7fadbeaa99",
+      "name": "Section loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        320
+      ],
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $json.source }}"
+              },
+              {
+                "name": "section",
+                "value": "={{ $json.section }}"
+              },
+              {
+                "name": "chunk",
+                "value": "={{ $json.chunk }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "7478bd9e-0fd4-5c9a-9a42-555b17502203",
+      "name": "Text splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1380,
+        520
+      ],
+      "parameters": {
+        "chunkSize": 1200,
+        "chunkOverlap": 100,
+        "options": {
+          "splitCode": "markdown"
+        }
+      }
+    },
+    {
+      "id": "b659f413-7653-bc2b-a870-409584497701",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1500,
+        100
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, source: 'hometech-handbook', chunks: $input.all().length } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Read handbook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook (re-ingest)": {
+      "main": [
+        [
+          {
+            "node": "Read handbook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read handbook": {
+      "main": [
+        [
+          {
+            "node": "File to text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File to text": {
+      "main": [
+        [
+          {
+            "node": "Delete old chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete old chunks": {
+      "main": [
+        [
+          {
+            "node": "Split into sections",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split into sections": {
+      "main": [
+        [
+          {
+            "node": "Store in kb_documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store in kb_documents": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store in kb_documents",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Section loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Store in kb_documents",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Section loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "htWfError000001",
+    "timezone": "Europe/Sofia",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "versionId": "2ef12326-4f50-d235-2d6a-750805aba277"
+}

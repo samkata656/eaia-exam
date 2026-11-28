@@ -60,15 +60,19 @@ const placeholders = {
   __HT_APP_URL__: env.HT_APP_URL || "http://localhost:3000",
   __HT_CHAT_MODEL__: env.HT_CHAT_MODEL || "gpt-6-luna",
   __HT_STRONG_MODEL__: env.HT_STRONG_MODEL || env.HT_CHAT_MODEL || "gpt-6-luna",
+  __HT_N8N_URL__: env.WEBHOOK_URL || "http://localhost:5678/",
   __HT_EMBEDDING_MODEL__: env.HT_EMBEDDING_MODEL || "text-embedding-3-small",
 };
 const jsonEscape = (v) => JSON.stringify(String(v)).slice(1, -1);
 
 mkdirSync(join(out, "workflows"), { recursive: true });
+const publish = [];
 for (const f of readdirSync(WF_DIR).filter((f) => f.endsWith(".json"))) {
   let text = readFileSync(join(WF_DIR, f), "utf8");
   for (const [k, v] of Object.entries(placeholders)) text = text.split(k).join(jsonEscape(v));
-  JSON.parse(text); // fail fast on broken JSON
+  const wf = JSON.parse(text); // fail fast on broken JSON
+  if (wf.active === true && wf.id) publish.push(wf.id);
   writeFileSync(join(out, "workflows", f), text, { mode: 0o600 });
 }
+writeFileSync(join(out, "publish.txt"), publish.join("\n"), { mode: 0o600 });
 console.log(`[bootstrap] ${creds.length + once.length} credential(s), ${readdirSync(join(out, "workflows")).length} workflow(s) prepared`);

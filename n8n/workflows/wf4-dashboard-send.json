@@ -1,0 +1,346 @@
+{
+  "id": "htWfSend0000001",
+  "name": "HT · WF-4 Send reply from dashboard",
+  "active": true,
+  "nodes": [
+    {
+      "id": "4e901e88-c934-d708-faa5-1c1e116afaec",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -240
+      ],
+      "parameters": {
+        "content": "## WF-4 – Send from dashboard\nThe staff dashboard (server-side API route, Header Auth) posts `{ticketNo, reply, staffName}`. Emails the edited reply and sets **Approved & sent**.",
+        "width": 420,
+        "height": 180,
+        "color": 7
+      }
+    },
+    {
+      "id": "c2f4f297-1eaf-df24-c76d-cfd7b252496a",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ht-send",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "3e1a4b77-ht-send",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "htHdrAuth000001",
+          "name": "HomeTech Webhook Header Auth"
+        }
+      }
+    },
+    {
+      "id": "de23d2b8-af9b-4400-13ae-ccacfebf56b1",
+      "name": "Load ticket",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, ticket_no, customer_email, customer_name, language, status FROM tickets WHERE ticket_no = $1 LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [ String($json.body.ticketNo || '') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "htPgRw000000001",
+          "name": "HomeTech Postgres (n8n_rw)"
+        }
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "b5f1c0cb-9d93-2ae9-9985-dafd42e173ec",
+      "name": "Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const b = $('Webhook').first().json.body || {};\nconst t = $input.first().json;\nconst reply = String(b.reply || '').trim();\nconst staff = String(b.staffName || 'Support agent').slice(0, 120);\nlet error = null;\nif (!t || !t.id) error = 'NOT_FOUND';\nelse if (reply.length < 5 || reply.length > 5000) error = 'INVALID_REPLY';\nelse if (t.status === 'Closed') error = 'CLOSED';\nreturn [{ json: { error, ticket: t && t.id ? { ...t, final_reply: reply } : null, staff } }];"
+      }
+    },
+    {
+      "id": "e2116844-9f62-a66b-e182-90abf007fbfd",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.error ? 1 : 0 }}"
+      }
+    },
+    {
+      "id": "5520feea-a8c7-9bf9-6d93-d1c731efa6a4",
+      "name": "Respond: invalid",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        880,
+        180
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, code: $json.error } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "cd108a73-b13c-0bf8-91ad-293b178db529",
+      "name": "Email customer",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.ticket.customer_email }}",
+        "subject": "={{ ({ bg: 'Отговор на запитване ', en: 'Reply to your request ', de: 'Antwort auf Ihre Anfrage ' }[$json.ticket.language] || 'Reply to your request ') + $json.ticket.ticket_no + ' · HomeTech' }}",
+        "emailType": "text",
+        "message": "={{ $json.ticket.final_reply }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "HomeTech Support"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "htGmail00000001",
+          "name": "HomeTech Gmail"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "82574217-579c-0f18-5042-892e9a1e2c05",
+      "name": "Mark sent",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1120,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE tickets SET status = 'Approved & sent', final_reply = $2, handled_by = $3, status_reason = 'Edited and sent from the dashboard', replied_at = now() WHERE id = $1::uuid RETURNING ticket_no;",
+        "options": {
+          "queryReplacement": "={{ [ $('Valid?').item.json.ticket.id, $('Valid?').item.json.ticket.final_reply, $('Valid?').item.json.staff ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "htPgRw000000001",
+          "name": "HomeTech Postgres (n8n_rw)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "39a7566d-37d0-adf2-4c7c-0a2f55b0870e",
+      "name": "Respond: sent",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1340,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, ticketNo: $json.ticket_no } }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "357b734b-c504-16be-4eb5-9108988afebb",
+      "name": "Log email error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1120,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO error_log (workflow, node, message, execution_id) VALUES ($1, 'Email customer', $2, $3);",
+        "options": {
+          "queryReplacement": "={{ [ $workflow.name, String($json.error?.message || $json.error || 'unknown').slice(0, 400), $execution.id ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "htPgRw000000001",
+          "name": "HomeTech Postgres (n8n_rw)"
+        }
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "d0a19479-0001-5e25-6a99-d00ac11b1bd3",
+      "name": "Respond: email failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1340,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, code: 'EMAIL_FAILED' } }}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Load ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load ticket": {
+      "main": [
+        [
+          {
+            "node": "Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Email customer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email customer": {
+      "main": [
+        [
+          {
+            "node": "Mark sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log email error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark sent": {
+      "main": [
+        [
+          {
+            "node": "Respond: sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log email error": {
+      "main": [
+        [
+          {
+            "node": "Respond: email failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "htWfError000001",
+    "timezone": "Europe/Sofia",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "versionId": "83f05394-a1b5-d81e-440f-4599291e1ac0"
+}

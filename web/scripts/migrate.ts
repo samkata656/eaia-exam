@@ -18,14 +18,17 @@ if (!url) throw new Error("DATABASE_URL is required");
 const sql = postgres(url, { max: 1, onnotice: () => {} });
 
 async function grants() {
-  // n8n workflows: read orders, write tickets/logs/kb/chat memory. Nothing else.
+  // n8n workflows: read orders, write tickets/logs/kb. Nothing else in `public`.
+  // Chat memory lives in its own `agent` schema – the only place n8n_rw may create tables
+  // (n8n's Postgres Chat Memory node always runs CREATE TABLE IF NOT EXISTS).
   await sql.unsafe(`
     GRANT SELECT ON orders TO n8n_rw;
     GRANT SELECT, INSERT, UPDATE ON tickets TO n8n_rw;
     GRANT SELECT, INSERT, UPDATE, DELETE ON kb_documents TO n8n_rw;
     GRANT SELECT, INSERT ON security_log, error_log TO n8n_rw;
-    GRANT SELECT, INSERT, DELETE ON n8n_chat_histories TO n8n_rw;
-    GRANT USAGE, SELECT ON SEQUENCE ticket_no_seq, security_log_id_seq, error_log_id_seq, n8n_chat_histories_id_seq TO n8n_rw;
+    GRANT USAGE, SELECT ON SEQUENCE ticket_no_seq, security_log_id_seq, error_log_id_seq TO n8n_rw;
+    CREATE SCHEMA IF NOT EXISTS agent;
+    GRANT USAGE, CREATE ON SCHEMA agent TO n8n_rw;
     -- manager assistant: read-only view of tickets and orders
     GRANT SELECT ON tickets, orders TO assistant_ro;
   `);

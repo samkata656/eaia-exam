@@ -1,0 +1,152 @@
+{
+  "id": "htWfError000001",
+  "name": "HT · WF-ERR Error handler",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b596a04b-f5d5-e052-2b4d-e17e40a35be6",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -220
+      ],
+      "parameters": {
+        "content": "## Error Workflow\nSelected in the settings of every HomeTech workflow. Writes the failure to `error_log` and alerts the team on Telegram.",
+        "width": 400,
+        "height": 160,
+        "color": 7
+      }
+    },
+    {
+      "id": "8afb04ee-65d8-578d-e319-af2a66b13059",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "e856a106-019b-b146-2ba3-555787eb38b8",
+      "name": "Shape error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const e = $input.first().json;\nconst ex = e.execution || {};\nconst wf = e.workflow || {};\nconst err = ex.error || e.trigger?.error || {};\nreturn [{ json: {\n  workflow: wf.name || 'unknown',\n  node: ex.lastNodeExecuted || err.node?.name || null,\n  message: String(err.message || err.description || 'Unknown error').slice(0, 1000),\n  url: ex.url || null,\n  id: ex.id ? String(ex.id) : null,\n} }];"
+      }
+    },
+    {
+      "id": "a2c651d0-1387-09ea-d4df-05611ba6a04c",
+      "name": "Write error_log",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO error_log (workflow, node, message, execution_url, execution_id) VALUES ($1, $2, $3, $4, $5);",
+        "options": {
+          "queryReplacement": "={{ [ $json.workflow, $json.node, $json.message, $json.url, $json.id ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "htPgRw000000001",
+          "name": "HomeTech Postgres (n8n_rw)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7e430841-de7f-64e0-a28f-d2b6560df3a7",
+      "name": "Alert on Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "__HT_TELEGRAM_CHAT_ID__",
+        "text": "={{ '🔴 n8n error · ' + $('Shape error').first().json.workflow + '\\nNode: ' + ($('Shape error').first().json.node || '-') + '\\n' + $('Shape error').first().json.message + ($('Shape error').first().json.url ? '\\n' + $('Shape error').first().json.url : '') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "htTelegram00001",
+          "name": "HomeTech Telegram Bot"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Shape error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape error": {
+      "main": [
+        [
+          {
+            "node": "Write error_log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write error_log": {
+      "main": [
+        [
+          {
+            "node": "Alert on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Sofia",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "versionId": "5c6399b5-b042-0ad1-42c0-07e83f1eb96e"
+}

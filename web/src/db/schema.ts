@@ -138,13 +138,6 @@ export const rateLimits = pgTable("rate_limits", {
   count: integer("count").notNull(),
 });
 
-/** Postgres Chat Memory for the manager assistant (same shape the n8n node creates). */
-export const n8nChatHistories = pgTable("n8n_chat_histories", {
-  id: bigserial("id", { mode: "number" }).primaryKey(),
-  sessionId: text("session_id").notNull(),
-  message: jsonb("message").notNull(),
-});
-
 // ---------------------------------------------------------------- auth (Better Auth core schema)
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
