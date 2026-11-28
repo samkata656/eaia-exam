@@ -15,6 +15,20 @@ Built by [samkoBuilds](https://samkobuilds.com).
 | Repo | https://github.com/samkata656/eaia-exam |
 | Staff test login | sent separately with the submission e-mail |
 
+### Testing the live app (for mentors)
+
+- **Orders:** the 8 orders from Appendix B are seeded with purchase dates relative to the deployment day, so the 30-day and
+  24-month rules behave as in the scenarios.
+- **E-mail per order:** as the task asks ("put your own e-mail on one or two orders"), **HT-10421 and HT-10427 carry my own
+  address** (env `DEMO_CUSTOMER_EMAIL`, given in the submission e-mail) so I receive the replies. Use that address for these two
+  orders. The other six use the Appendix-B addresses (`@example.com` / `@example.de`): their replies are generated and stored but
+  bounce. A different e-mail on any order is rejected by rule R1 – by design.
+- **Seeing the replies without the e-mail:** `/track` (ticket number + the order's e-mail) shows the reply once it was sent; the
+  staff dashboard shows every ticket's AI draft, final reply, status and policy decision.
+- **Approvals:** "Waiting for approval" tickets ask me on Telegram (custom form with the AI draft prefilled); the dashboard also
+  lets staff edit and send a reply directly.
+- **Staff area:** "Вход за служители" in the footer → `/login`. Agent: tickets; manager: tickets + AI assistant.
+
 ---
 
 ## Architecture
