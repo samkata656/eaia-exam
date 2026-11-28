@@ -27,7 +27,7 @@ export async function rateLimit(bucket: string, id: string, limit: number, windo
 
 /** Public endpoint budgets (per client IP). */
 export const LIMITS = {
-  ticket: { limit: 5, windowSec: 600 },
-  track: { limit: 20, windowSec: 600 },
-  upload: { limit: 10, windowSec: 600 },
+  ticket: { limit: 20, windowSec: 600 }, // mentors may test many scenarios from one office IP
+  track: { limit: 40, windowSec: 600 },
+  upload: { limit: 20, windowSec: 600 },
 } as const;

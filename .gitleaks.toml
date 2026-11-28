@@ -1,0 +1,14 @@
+# gitleaks config – default rules plus allowlist for known non-secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Cloudflare Turnstile public test keys and CI-only throwaway values"
+regexes = [
+  '''1x0000000000000000000000000000000AA''',
+  '''1x00000000000000000000AA''',
+  '''ci-[a-z-]+-(pw|password|secret)[0-9a-f]*''',
+]
+paths = [
+  '''web/package-lock\.json''',
+]
