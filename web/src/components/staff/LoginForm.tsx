@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert, TextField } from "@/components/ui/Field";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { authClient } from "@/lib/auth-client";
 
 export function LoginForm({ next, notStaff }: { next: string; notStaff: boolean }) {
@@ -55,7 +56,7 @@ export function LoginForm({ next, notStaff }: { next: string; notStaff: boolean 
   return (
     <form noValidate onSubmit={onSubmit} className="space-y-5">
       <TextField label="Email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-      <TextField label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
       {error && <Alert tone="error">{error}</Alert>}
       <button
         type="submit"
