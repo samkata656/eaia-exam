@@ -4,11 +4,15 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { LANG_COOKIE, type Lang } from "@/lib/i18n";
 
+function saveLang(l: Lang) {
+  document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`;
+}
+
 export function LangToggle({ lang }: { lang: Lang }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const set = (l: Lang) => {
-    document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`;
+    saveLang(l);
     start(() => router.refresh());
   };
   return (

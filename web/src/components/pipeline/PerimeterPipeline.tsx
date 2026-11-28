@@ -58,7 +58,8 @@ export function PerimeterPipeline({ labels, stage, state, errorStage, children, 
   const [nodes, setNodes] = useState<{ x: number; y: number; at: number }[]>([]);
   const [total, setTotal] = useState(0);
   const [pulse, setPulse] = useState<{ x: number; y: number } | null>(null);
-  const progressRef = useRef(0); // current distance along the path
+  const progressRef = useRef(0); // current distance along the path (for the rAF loop)
+  const [progress, setProgress] = useState(0); // same value, for rendering
   const reduced = usePrefersReducedMotion();
 
   // measure card
@@ -94,35 +95,39 @@ export function PerimeterPipeline({ labels, stage, state, errorStage, children, 
   const targetIndex = state === "success" ? labels.length - 1 : state === "error" ? (errorStage ?? 0) : stage;
   const target = nodes[targetIndex]?.at ?? 0;
 
+  /** Move the signal to distance d along the border (called from rAF callbacks only). */
   const place = useCallback((d: number) => {
     const p = pathRef.current;
-    if (!p) return;
-    const pt = p.getPointAtLength(d);
-    setPulse({ x: pt.x, y: pt.y });
+    progressRef.current = d;
+    setProgress(d);
+    if (p) {
+      const pt = p.getPointAtLength(d);
+      setPulse({ x: pt.x, y: pt.y });
+    }
   }, []);
 
   // animate the signal toward the target stage
   useEffect(() => {
     if (!nodes.length) return;
+    let raf = 0;
     if (state === "idle") {
-      progressRef.current = 0;
-      setPulse(null);
-      return;
+      raf = requestAnimationFrame(() => {
+        progressRef.current = 0;
+        setProgress(0);
+        setPulse(null);
+      });
+      return () => cancelAnimationFrame(raf);
     }
     if (reduced || state === "error") {
-      progressRef.current = target;
-      place(target);
-      return;
+      raf = requestAnimationFrame(() => place(target));
+      return () => cancelAnimationFrame(raf);
     }
-    let raf = 0;
     let last = performance.now();
     const speed = state === "success" ? 1.6 : 0.45; // px per ms
     const tick = (now: number) => {
       const dt = now - last;
       last = now;
-      const cur = progressRef.current;
-      const next = Math.min(target, cur + dt * speed);
-      progressRef.current = next;
+      const next = Math.min(target, progressRef.current + dt * speed);
       place(next);
       if (next < target) raf = requestAnimationFrame(tick);
     };
@@ -133,7 +138,7 @@ export function PerimeterPipeline({ labels, stage, state, errorStage, children, 
   const reached = (i: number) => {
     if (state === "idle") return false;
     if (state === "success") return true;
-    return (nodes[i]?.at ?? Infinity) <= progressRef.current + 0.5;
+    return (nodes[i]?.at ?? Infinity) <= progress + 0.5;
   };
 
   const stroke = (i: number) => {
@@ -143,7 +148,7 @@ export function PerimeterPipeline({ labels, stage, state, errorStage, children, 
   };
 
   // trail: the travelled part of the border
-  const travelled = state === "success" ? total : progressRef.current;
+  const travelled = state === "success" ? total : progress;
 
   return (
     <div ref={wrapRef} className={`relative rounded-[18px] ${className}`}>
