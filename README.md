@@ -155,19 +155,63 @@ GitHub Actions needs no extra secrets (uses `GITHUB_TOKEN` for GHCR).
 
 ## Run locally
 
-Requirements: Docker Desktop, Node 24+.
+Requirements: Docker Desktop, Node 24+, Git. About 15 minutes, most of it creating the external keys.
+
+**1. Clone and generate the env files** (strong random secrets for every internal password; nothing is printed):
 
 ```powershell
-node scripts/gen-env.mjs          # writes infra/env/*.env with random secrets; then fill in the external keys
+git clone https://github.com/samkata656/eaia-exam.git
+cd eaia-exam
+node scripts/gen-env.mjs
 copy infra\dev.env.example infra\dev.env
+```
+
+**2. Fill in the external values** – the generated files leave them empty:
+
+| File | Variable | What to put | Needed for |
+|---|---|---|---|
+| `infra/env/n8n.env` | `HT_OPENAI_API_KEY` | an OpenAI API key | every AI step (required) |
+| `infra/env/n8n.env` | `HT_CHAT_MODEL`, `HT_STRONG_MODEL` | defaults `gpt-6-luna` / `gpt-6.1-terra`; use any chat models your key has (e.g. `gpt-5-mini`) | AI steps |
+| `infra/env/n8n.env` | `HT_GMAIL_CLIENT_ID`, `HT_GMAIL_CLIENT_SECRET` | Google OAuth client (see step 4) | reply e-mails, daily report |
+| `infra/env/n8n.env` | `HT_MANAGER_EMAIL` | where the daily report goes | WF-6 |
+| `infra/env/n8n.env` | `HT_TELEGRAM_BOT_TOKEN`, `HT_TELEGRAM_CHAT_ID` | bot from @BotFather, your chat id from @userinfobot | approval messages + error alerts (optional locally) |
+| `infra/env/app.env` | `DEMO_CUSTOMER_EMAIL` | **your own e-mail** – put on orders HT-10421 and HT-10427 so you receive the replies | testing the reply e-mails |
+
+Turnstile and Spaces need nothing locally (the dev compose uses Cloudflare's always-pass test keys; backups stay off).
+
+**3. Start the stack:**
+
+```powershell
 docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml --env-file infra/dev.env up -d --build
 ```
 
-- App http://localhost:3000 · dashboard http://localhost:3000/dashboard (staff passwords are in `infra/env/app.env`)
-- n8n http://localhost:5678 (create the owner on first visit, then *Sign in with Google* on **HomeTech Gmail**)
-- Load the knowledge base: run **WF-0** once in n8n.
-- Tests: `cd web; npm test` (rules, 29 tests) · `npm run e2e` (Playwright, needs a build + migrated DB) · `node scripts/run-scenarios.mjs` (10 exam scenarios, real AI).
-- Local runs use Cloudflare's always-pass Turnstile test keys; Telegram approvals need a public URL, so they are tested on the server.
+The one-shot `migrate` container creates the tables, seeds the 8 orders and the two staff accounts, then exits; n8n imports
+and publishes all workflows on start (about a minute).
+
+**4. Connect Gmail and load the knowledge base** in n8n at http://localhost:5678:
+1. Create the owner account on first visit.
+2. Google Cloud Console → APIs & Services: enable the **Gmail API**; create an **OAuth client ID** of type *Web application* with
+   redirect URI `http://localhost:5678/rest/oauth2-credential/callback` (that client id/secret go into step 2; restart n8n
+   with the same compose command after adding them). On the OAuth consent screen add your Gmail as a test user or publish the app.
+3. Credentials → **HomeTech Gmail** → *Sign in with Google*.
+4. Open **HT · WF-0 Knowledge base ingest** → *Execute workflow* (loads the handbook into `kb_documents`).
+
+**5. Use it:**
+- Customer form http://localhost:3000 · track http://localhost:3000/track
+- Staff dashboard http://localhost:3000/dashboard – logins `agent@hometech.example` / `manager@hometech.example`, passwords in
+  `infra/env/app.env` (`SEED_AGENT_PASSWORD`, `SEED_MANAGER_PASSWORD`)
+- n8n http://localhost:5678
+
+**Tests:** `cd web; npm test` (rules spec + WF-1 Set-node sync, 31 tests) · `npm run e2e` (Playwright; needs a build and a
+migrated DB) · `node scripts/run-scenarios.mjs` (the 10 Appendix-C scenarios against local n8n, real AI calls; `--extra` adds 9
+edge cases).
+
+**Known local limits:** Telegram rejects `localhost` links, so the approval form only works on a public URL (tested on the
+server); without Gmail connected, auto-answered tickets fall back to *Manual review* with an "e-mail could not be sent" entry in
+`error_log` – triage, rules, dashboard and `/track` still work.
+
+Stop everything: `docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml --env-file infra/dev.env down`
+(add `-v` to also delete the local database and n8n data).
 
 ## Deployment (bonus – own server)
 
