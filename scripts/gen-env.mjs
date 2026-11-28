@@ -61,7 +61,9 @@ FILE_SIGNING_SECRET=${s.files}
 UPLOAD_DIR=/data/uploads
 # Number of reverse proxies in front of the app (NPM = 1). 0 locally.
 TRUSTED_PROXY_HOPS=${prod ? 1 : 0}
-# Cloudflare Turnstile – leave empty to disable (local dev / tests)
+# Cloudflare Turnstile – empty = disabled. Local dev can use Cloudflare's always-pass test keys:
+#   site 1x00000000000000000000AA / secret 1x0000000000000000000000000000000AA
+# (NEXT_PUBLIC_TURNSTILE_SITE_KEY is accepted as an alias; read at runtime, not baked into the image)
 TURNSTILE_SITE_KEY=
 TURNSTILE_SECRET_KEY=
 # Seeded staff accounts (agent sees tickets; manager also gets the AI assistant)

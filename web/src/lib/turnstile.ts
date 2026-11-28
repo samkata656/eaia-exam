@@ -1,6 +1,10 @@
 import "server-only";
 
-export const turnstileSiteKey = () => process.env.TURNSTILE_SITE_KEY || "";
+/**
+ * Read at request time (rendered by the server into the page), so one Docker image works for any host.
+ * NEXT_PUBLIC_TURNSTILE_SITE_KEY is accepted as an alias; bracket access stops Next from inlining it at build time.
+ */
+export const turnstileSiteKey = () => process.env.TURNSTILE_SITE_KEY || process.env["NEXT_PUBLIC_" + "TURNSTILE_SITE_KEY"] || "";
 
 /** Server-side Cloudflare Turnstile check. Disabled (always passes) when no secret is configured. */
 export async function verifyTurnstile(token: string | null | undefined, ip: string): Promise<boolean> {

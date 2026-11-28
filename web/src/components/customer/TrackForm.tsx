@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Alert, TextField } from "@/components/ui/Field";
 import { errorText, t, type Lang } from "@/lib/i18n";
@@ -78,6 +79,15 @@ export function TrackForm({ lang, initialTicket, turnstileSiteKey }: { lang: Lan
         </div>
         <Turnstile siteKey={turnstileSiteKey} onToken={onToken} resetKey={resetKey} />
         {formError && <Alert tone="error">{errorText(lang, formError)}</Alert>}
+        {turnstileSiteKey && (
+          <p className="text-xs text-ch-300">
+            {d.turnstileNote}{" "}
+            <Link href="/privacy" className="text-signal-blue hover:underline">
+              {d.turnstileNoteLink}
+            </Link>
+            .
+          </p>
+        )}
         <button
           type="submit"
           disabled={busy}

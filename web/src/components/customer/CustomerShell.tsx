@@ -3,7 +3,7 @@ import { BuiltBy, HomeTechMark } from "@/components/brand/Brand";
 import { t, type Lang } from "@/lib/i18n";
 import { LangToggle } from "./LangToggle";
 
-export function CustomerShell({ lang, active, children }: { lang: Lang; active: "support" | "track"; children: React.ReactNode }) {
+export function CustomerShell({ lang, active, children }: { lang: Lang; active: "support" | "track" | "none"; children: React.ReactNode }) {
   const d = t(lang);
   const link = (href: string, label: string, on: boolean) => (
     <Link
@@ -39,7 +39,10 @@ export function CustomerShell({ lang, active, children }: { lang: Lang; active: 
       <footer className="border-t border-ch-800">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-6 sm:flex-row sm:items-center sm:px-6">
           <p className="font-mono text-xs text-ch-300">
-            support@hometech.example · {d.footerHours}
+            support@hometech.example · {d.footerHours} ·{" "}
+            <Link href="/privacy" className="underline-offset-2 hover:text-paper hover:underline">
+              {d.privacy}
+            </Link>
           </p>
           <BuiltBy />
         </div>

@@ -226,6 +226,16 @@ export function SupportForm({ lang, turnstileSiteKey }: { lang: Lang; turnstileS
 
         {formError && formError !== "validation" && <Alert tone="error">{errorText(lang, formError)}</Alert>}
 
+        {turnstileSiteKey && (
+          <p className="text-xs text-ch-300">
+            {d.turnstileNote}{" "}
+            <Link href="/privacy" className="text-signal-blue hover:underline">
+              {d.turnstileNoteLink}
+            </Link>
+            .
+          </p>
+        )}
+
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <button
             type="submit"

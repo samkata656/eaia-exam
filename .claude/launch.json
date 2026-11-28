@@ -4,8 +4,8 @@
     {
       "name": "web-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "web", "run", "dev"],
-      "port": 3000
+      "runtimeArgs": ["--prefix", "web", "run", "dev", "--", "-p", "3001"],
+      "port": 3001
     }
   ]
 }

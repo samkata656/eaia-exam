@@ -45,6 +45,9 @@ export const dict = {
     stages: ["Поръчка", "Защита", "Настроение", "Отдел", "Наръчник", "Правила", "Резултат"],
     stageNow: "Сега:",
     footerHours: "Пон–Пет, 09:00–18:00",
+    privacy: "Поверителност",
+    turnstileNote: "Защитено с Cloudflare Turnstile – вижте нашата",
+    turnstileNoteLink: "Политика за поверителност",
     status: {
       New: "Прието",
       "Auto-answered": "Отговорено",
@@ -121,6 +124,9 @@ export const dict = {
     stages: ["Order", "Guard", "Sentiment", "Department", "Handbook", "Rules", "Outcome"],
     stageNow: "Now:",
     footerHours: "Mon–Fri, 09:00–18:00",
+    privacy: "Privacy",
+    turnstileNote: "Protected by Cloudflare Turnstile – see our",
+    turnstileNoteLink: "Privacy Policy",
     status: {
       New: "Received",
       "Auto-answered": "Answered",
