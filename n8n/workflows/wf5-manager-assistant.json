@@ -53,7 +53,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const b = $input.first().json.body || {};\nconst message = String(b.message || '').trim().slice(0, 2000);\nconst sessionId = String(b.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);\nif (!message || !sessionId) throw new Error('message and sessionId are required');\nreturn [{ json: { message, sessionId } }];"
+        "jsCode": "const b = $input.first().json.body || {};\nconst message = String(b.message || '').trim().slice(0, 2000);\nconst sessionId = String(b.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);\nreturn [{ json: { message, sessionId, valid: !!(message && sessionId) } }];"
       }
     },
     {
@@ -188,6 +188,52 @@
           "responseCode": 502
         }
       }
+    },
+    {
+      "id": "b19a9a00-82ea-d8fc-a550-70b0b1bf64e8",
+      "name": "Input valid?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        340,
+        0
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ $json.valid ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "63f61ccc-58ff-cc6e-e4a6-7090c1c32ce4",
+      "name": "Respond: invalid",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, code: 'INVALID_REQUEST' } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "64da9029-3dcd-ceaa-5dbd-cb3b74a88b6e",
+      "name": "Stop: invalid request",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "Manager assistant called without a message or sessionId – request rejected (400)."
+      }
     }
   ],
   "connections": {
@@ -206,7 +252,36 @@
       "main": [
         [
           {
+            "node": "Input valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input valid?": {
+      "main": [
+        [
+          {
             "node": "Manager assistant",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond: invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond: invalid": {
+      "main": [
+        [
+          {
+            "node": "Stop: invalid request",
             "type": "main",
             "index": 0
           }
