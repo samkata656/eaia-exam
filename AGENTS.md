@@ -2,6 +2,10 @@
 
 HomeTech Smart Support Desk: Next.js app (`web/`) + n8n workflows (`n8n/`) + Postgres/pgvector, self-hosted with Docker Compose.
 
+## Pull requests
+Every PR is reviewed by Codex (connected through the Codex app): the PR template ends with `@codex review`, and agents that
+open a PR without the template post `@codex review` as the first comment. Address P0/P1 findings before merging.
+
 ## Review guidelines (Codex PR reviews)
 Flag as **P0/P1**:
 - Any secret in code, workflow JSON, logs or test fixtures (API keys, passwords, webhook secrets). Secrets belong in `infra/env/*.env` (gitignored) or GitHub Secrets.
