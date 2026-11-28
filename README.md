@@ -220,8 +220,8 @@ tags replaced by pinned `APP_VERSION`), 1 half-fixed, 0 new.
 
 | Below the bar | Status |
 |---|---|
-| Portainer 9443 listens on all interfaces (6/10) | covered by the DO Cloud Firewall: 9443 only from my IP (screenshot in the submission) |
-| n8n editor public, owner without MFA (5/10) | editor behind login, `/webhook/` blocked from outside; next step: n8n MFA for the owner account |
+| Portainer 9443 listens on all interfaces (6/10) | covered by the DO Cloud Firewall: 9443 only from my IP (screenshot in the submission); **verified** – from a mobile network 9443 times out |
+| n8n editor public, owner without MFA (5/10) | **fixed** – two-factor authentication enabled for the n8n owner (TOTP app); editor behind login, `/webhook/` blocked from outside |
 | `deploy` has NOPASSWD sudo, X11 forwarding on (4/10) | X11 forwarding **turned off** (`sshd -T`: `x11forwarding no`); NOPASSWD sudo kept (standard cloud-init `deploy` user for a test server) |
 | 2 pending package updates (3/10) | handled by unattended-upgrades |
 
@@ -255,7 +255,7 @@ ports 81/3000/5432/5678 closed; containers non-root; secret files `chmod 600`; S
 - Telegram approvals identify "Telegram approval", not the individual approver.
 - Single server, single region; backups to Spaces, but no standby.
 - Staff accounts are created by the seed script; no admin UI for inviting/approving staff yet.
-- Next: NPM access list for the n8n editor, OpenAI budget alert, backup role, nonce CSP, MFA for managers, Cohere reranking.
+- Next: NPM access list for the n8n editor, OpenAI budget alert, backup role, nonce CSP, MFA for app managers, Cohere reranking.
 
 ## Repository layout
 
