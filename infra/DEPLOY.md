@@ -7,7 +7,7 @@ Already done once: cloud-init hardening, Cloud Firewall, Docker, swap, `/opt/hom
 ## 1. First release in Portainer (https://178.62.223.241:9443)
 
 Stacks → **Add stack**
-- Name: `hometech`
+- Name: `eaia-exam` (containers are then called `eaia-exam-*`)
 - Build method: **Repository**
   - URL: `https://github.com/samkata656/eaia-exam`
   - Reference: `refs/tags/v1.0.0`
@@ -64,8 +64,8 @@ Submit a request on the form, approve one in Telegram, check the dashboard updat
 
 ## 5. Backup & restore drill
 ```bash
-docker exec hometech-backup-1 backup.sh                       # manual run, prints dump sizes
-docker exec hometech-backup-1 restore.sh latest hometech_restore_test   # restores into a scratch DB, compares row counts, drops it
+docker exec eaia-exam-backup-1 backup.sh                       # manual run, prints dump sizes
+docker exec eaia-exam-backup-1 restore.sh latest hometech_restore_test   # restores into a scratch DB, compares row counts, drops it
 ```
 
 ## Next releases
