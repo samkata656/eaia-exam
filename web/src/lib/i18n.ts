@@ -46,6 +46,7 @@ export const dict = {
     stageNow: "Сега:",
     footerHours: "Пон–Пет, 09:00–18:00",
     privacy: "Поверителност",
+    staffLogin: "Вход за служители",
     turnstileNote: "Защитено с Cloudflare Turnstile – вижте нашата",
     turnstileNoteLink: "Политика за поверителност",
     status: {
@@ -125,6 +126,7 @@ export const dict = {
     stageNow: "Now:",
     footerHours: "Mon–Fri, 09:00–18:00",
     privacy: "Privacy",
+    staffLogin: "Staff login",
     turnstileNote: "Protected by Cloudflare Turnstile – see our",
     turnstileNoteLink: "Privacy Policy",
     status: {
