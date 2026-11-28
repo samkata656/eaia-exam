@@ -83,9 +83,11 @@ nodes. [`n8n/lib/rules.js`](n8n/lib/rules.js) is the executable reference spec o
 | R7 | technical/shipping question answered by the handbook | Auto-answered |
 | R8 | everything else | Manual review |
 
-### Appendix C scenarios – local results (real AI calls)
+### Appendix C scenarios – results (real AI calls, local **and** production v1.1.0: 10/10)
 
-`node scripts/run-scenarios.mjs` runs all 10 against the stack:
+`node scripts/run-scenarios.mjs` runs all 10 against the stack (`--extra` adds 9 edge cases – English reply, paraphrased
+admin-style injection, refund after 30 days, invoice question, unknown order, all-caps English complaint, physical damage after
+warranty, pairing FAQ – also 9/9 on production). See the script header for running it against the droplet over an SSH tunnel.
 
 | # | Case | Result |
 |---|---|---|
