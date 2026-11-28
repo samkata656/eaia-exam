@@ -42,6 +42,10 @@ export function CustomerShell({ lang, active, children }: { lang: Lang; active: 
             support@hometech.example · {d.footerHours} ·{" "}
             <Link href="/privacy" className="underline-offset-2 hover:text-paper hover:underline">
               {d.privacy}
+            </Link>{" "}
+            ·{" "}
+            <Link href="/login" className="underline-offset-2 hover:text-paper hover:underline">
+              {d.staffLogin}
             </Link>
           </p>
           <BuiltBy />
