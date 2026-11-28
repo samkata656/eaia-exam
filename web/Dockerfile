@@ -1,10 +1,10 @@
 # HomeTech Support Desk – Next.js app (standalone output) + bundled migrate script
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
@@ -14,7 +14,7 @@ RUN npm run build \
       --outfile=dist/migrate.mjs \
       --banner:js="import{createRequire}from'node:module';const require=createRequire(import.meta.url);"
 
-FROM node:24-alpine AS run
+FROM node:26-alpine AS run
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
