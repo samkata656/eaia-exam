@@ -134,8 +134,9 @@
         },
         "responsesApiEnabled": false,
         "options": {
-          "temperature": 0.2,
-          "timeout": 60000,
+          "modelSupportsReasoning": true,
+          "reasoningEffort": "low",
+          "timeout": 90000,
           "maxRetries": 2
         }
       },

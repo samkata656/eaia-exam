@@ -71,8 +71,13 @@ for (const f of readdirSync(WF_DIR).filter((f) => f.endsWith(".json"))) {
   let text = readFileSync(join(WF_DIR, f), "utf8");
   for (const [k, v] of Object.entries(placeholders)) text = text.split(k).join(jsonEscape(v));
   const wf = JSON.parse(text); // fail fast on broken JSON
-  if (wf.active === true && wf.id) publish.push(wf.id);
+  if (wf.active === true && wf.id) {
+    // sub-workflows (Execute Workflow Trigger) must be published before the workflows that call them
+    const isSub = (wf.nodes || []).some((n) => n.type === "n8n-nodes-base.executeWorkflowTrigger");
+    isSub ? publish.unshift(wf.id) : publish.push(wf.id);
+  }
   writeFileSync(join(out, "workflows", f), text, { mode: 0o600 });
 }
-writeFileSync(join(out, "publish.txt"), publish.join("\n"), { mode: 0o600 });
+// trailing newline on every id, or `while read` in entrypoint.sh skips the last one
+writeFileSync(join(out, "publish.txt"), publish.map((id) => id + "\n").join(""), { mode: 0o600 });
 console.log(`[bootstrap] ${creds.length + once.length} credential(s), ${readdirSync(join(out, "workflows")).length} workflow(s) prepared`);

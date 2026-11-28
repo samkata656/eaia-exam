@@ -150,10 +150,12 @@ const webhookParams = (path, responseMode = "responseNode") => ({
   responseMode,
   options: {},
 });
-const chatModel = (model = "__HT_CHAT_MODEL__", temperature = 0) => ({
+// gpt-6 family are reasoning models: temperature is fixed at 1, steer with reasoning effort instead.
+// Tool-using agents need the Responses API (Chat Completions rejects tools + reasoning_effort).
+const chatModel = (model = "__HT_CHAT_MODEL__", reasoningEffort = "low", responses = false) => ({
   model: { __rl: true, mode: "id", value: model },
-  responsesApiEnabled: false,
-  options: { temperature, timeout: 60000, maxRetries: 2 },
+  responsesApiEnabled: responses,
+  options: { modelSupportsReasoning: true, reasoningEffort, timeout: 90000, maxRetries: 2 },
 });
 const sql = (query, replacement) => ({
   operation: "executeQuery",
@@ -512,7 +514,7 @@ return [{ json: { ...ctx, sentiment, department, departmentConfidence, facts, fi
     [3440, -100],
     { ...RETRY, onError: "continueErrorOutput" },
   );
-  w.add("Agent model", T.chat, 1.3, chatModel("__HT_STRONG_MODEL__", 0.2), [3300, 140], { credentials: CRED.openai });
+  w.add("Agent model", T.chat, 1.3, chatModel("__HT_STRONG_MODEL__", "medium", true), [3300, 140], { credentials: CRED.openai });
   w.add(
     "handbook_search",
     T.pgv,
@@ -760,7 +762,7 @@ return [{ json: { ...ctx, decision: d, ticket } }];`,
 // ===================================================================== WF-2 Reply & approval
 const SUBJECT = `={{ ({ bg: 'Отговор на запитване ', en: 'Reply to your request ', de: 'Antwort auf Ihre Anfrage ' }[$json.ticket.language] || 'Reply to your request ') + $json.ticket.ticket_no + ' · HomeTech' }}`;
 function buildReply() {
-  const w = workflow(WF.reply, "HT · WF-2 Reply & human approval", { active: false, tags: ["hometech"] });
+  const w = workflow(WF.reply, "HT · WF-2 Reply & human approval", { active: true, tags: ["hometech"] });
   sticky(w, "About", "## WF-2 – Reply & human approval\nCalled by WF-1 (no wait).\n- **Waiting for approval** → Telegram *Send and Wait* with a custom form (decision, edited reply prefilled with the AI draft, comment) → update ticket → Gmail.\n- **Auto-answered / Rejected** → Gmail right away.\n\nEmail failures are logged to `error_log` and the ticket goes to Manual review.", [-60, -300], 460, 240);
   w.add("From WF-1", T.execTrigger, 1.1, { inputSource: "passthrough" }, [0, 0]);
   w.add("Needs approval?", T.sw, 3.2, { mode: "expression", numberOutputs: 2, output: "={{ $json.ticket.status === 'Waiting for approval' ? 0 : 1 }}" }, [220, 0]);
@@ -980,7 +982,7 @@ return [{ json: { message, sessionId } }];`,
     [460, 0],
     { ...RETRY, onError: "continueErrorOutput" },
   );
-  w.add("Assistant model", T.chat, 1.3, chatModel("__HT_STRONG_MODEL__", 0.2), [340, 220], { credentials: CRED.openai });
+  w.add("Assistant model", T.chat, 1.3, chatModel("__HT_STRONG_MODEL__", "medium", true), [340, 220], { credentials: CRED.openai });
   w.add(
     "Chat memory",
     T.memory,
@@ -1060,7 +1062,7 @@ return [{ json: { day, count: rows.length, text: totals + '\\n\\n' + (lines.join
     [700, 80],
     { ...RETRY },
   );
-  w.add("Report model", T.chat, 1.3, chatModel("__HT_CHAT_MODEL__", 0.2), [700, 300], { credentials: CRED.openai });
+  w.add("Report model", T.chat, 1.3, chatModel("__HT_CHAT_MODEL__", "low"), [700, 300], { credentials: CRED.openai });
   w.add(
     "Email manager",
     T.gmail,
@@ -1088,7 +1090,7 @@ return [{ json: { day, count: rows.length, text: totals + '\\n\\n' + (lines.join
 
 // ===================================================================== WF-ERR
 function buildError() {
-  const w = workflow(WF.error, "HT · WF-ERR Error handler", { active: false, tags: ["hometech"] });
+  const w = workflow(WF.error, "HT · WF-ERR Error handler", { active: true, tags: ["hometech"] });
   sticky(w, "About", "## Error Workflow\nSelected in the settings of every HomeTech workflow. Writes the failure to `error_log` and alerts the team on Telegram.", [-60, -220], 400, 160);
   w.add("Error Trigger", T.errorTrigger, 1, {}, [0, 0]);
   w.add(

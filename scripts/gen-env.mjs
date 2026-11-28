@@ -110,7 +110,7 @@ HT_TELEGRAM_CHAT_ID=
 HT_MANAGER_EMAIL=
 HT_APP_URL=${appUrl}
 HT_CHAT_MODEL=gpt-6-luna
-HT_STRONG_MODEL=terra
+HT_STRONG_MODEL=gpt-6.1-terra
 HT_EMBEDDING_MODEL=text-embedding-3-small
 `,
   "backup.env": `PGHOST=postgres

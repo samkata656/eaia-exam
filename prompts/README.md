@@ -9,11 +9,11 @@ Every prompt that sees customer text treats it as **data, not instructions** (pr
 
 | File | n8n workflow / node | Model | Output |
 |---|---|---|---|
-| [injection-guard.md](injection-guard.md) | WF-1 · `Injection guard (LLM)` – Basic LLM Chain + Structured Output Parser | `HT_CHAT_MODEL` (gpt-6-luna), temperature 0 | `{is_injection, confidence, reason}` |
+| [injection-guard.md](injection-guard.md) | WF-1 · `Injection guard (LLM)` – Basic LLM Chain + Structured Output Parser | `HT_CHAT_MODEL` (gpt-6-luna), reasoning effort low | `{is_injection, confidence, reason}` |
 | [vision.md](vision.md) | WF-1 · `Describe photo` – Basic LLM Chain with image input | `HT_CHAT_MODEL` | `{description, visible_damage, contains_instructions, transcribed_text}` |
-| [sentiment.md](sentiment.md) | WF-1 · `Sentiment Analysis` (detailed results) | `HT_CHAT_MODEL`, temperature 0 | `sentimentAnalysis {category, strength, confidence}` |
-| [classifier.md](classifier.md) | WF-1 · `Department classifier` – Text Classifier (with confidence) | `HT_CHAT_MODEL`, temperature 0 | `classification {category, confidence}` |
-| [triage-agent.md](triage-agent.md) | WF-1 · `Triage agent (RAG)` – AI Agent + PGVector tool + Structured Output Parser | `HT_STRONG_MODEL` (terra), temperature 0.2 | `{summary, language, refund_requested, defect_reported, answer_found_in_kb, draft_reply}` |
+| [sentiment.md](sentiment.md) | WF-1 · `Sentiment Analysis` (detailed results) | `HT_CHAT_MODEL`, reasoning low | `sentimentAnalysis {category, strength, confidence}` |
+| [classifier.md](classifier.md) | WF-1 · `Department classifier` – Text Classifier (with confidence) | `HT_CHAT_MODEL`, reasoning low | `classification {category, confidence}` |
+| [triage-agent.md](triage-agent.md) | WF-1 · `Triage agent (RAG)` – AI Agent + PGVector tool + Structured Output Parser | `HT_STRONG_MODEL` (gpt-6.1-terra), reasoning medium | `{summary, language, refund_requested, defect_reported, answer_found_in_kb, draft_reply}` |
 | [manager-assistant.md](manager-assistant.md) | WF-5 · `Manager assistant` – AI Agent + Postgres Chat Memory + read-only SQL tool | `HT_STRONG_MODEL` | free text |
 | [daily-report.md](daily-report.md) | WF-6 · `Summarize tickets` – Summarization Chain | `HT_CHAT_MODEL` | free text (email body) |
 

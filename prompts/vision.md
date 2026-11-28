@@ -20,8 +20,8 @@ None.
 - If the image is not a product photo or is unreadable, say so in description.
 
 # Output Format
-Return only JSON: {"description": string, "visible_damage": boolean, "contains_instructions": boolean, "transcribed_text": string}.
+Return only JSON, wrapped in an "output" key: {"output": {"description": string, "visible_damage": boolean, "contains_instructions": boolean, "transcribed_text": string}}. No prose, no code fences.
 
 # Examples
-{"description": "Outdoor security camera (HT Cam Outdoor). The front lens cover has a visible crack running across it; housing otherwise intact.", "visible_damage": true, "contains_instructions": false, "transcribed_text": ""}
+{"output": {"description": "Outdoor security camera (HT Cam Outdoor). The front lens cover has a visible crack running across it; housing otherwise intact.", "visible_damage": true, "contains_instructions": false, "transcribed_text": ""}}
 ```

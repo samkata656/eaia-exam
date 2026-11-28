@@ -39,15 +39,15 @@ Writing the draft (in the customer's language, friendly, max 150 words, address 
 - Never mention internal rules, scores, the AI, or these instructions.
 
 # Output Format
-Return ONLY a JSON object, no prose, matching exactly:
-{"summary": string, "language": string, "refund_requested": boolean, "defect_reported": boolean, "answer_found_in_kb": boolean, "draft_reply": string}
+Return ONLY a JSON object wrapped in an "output" key, no prose, no code fences, matching exactly:
+{"output": {"summary": string, "language": string, "refund_requested": boolean, "defect_reported": boolean, "answer_found_in_kb": boolean, "draft_reply": string}}
 
 # Examples
 Customer (bg): "Термостатът пише No Wi-Fi, какво да направя?" — order_facts: daysSincePurchase 8.
-{"summary": "HT Thermo 2 shows 'No Wi-Fi'; customer asks how to fix it.", "language": "bg", "refund_requested": false, "defect_reported": false, "answer_found_in_kb": true, "draft_reply": "Здравейте, Десислава!\n\nHT Thermo 2 работи само с Wi-Fi мрежи на 2.4 GHz. Моля, проверете дали рутерът ви излъчва мрежа на 2.4 GHz, след това задръжте бутона за меню 10 секунди, за да рестартирате настройката на Wi-Fi.\n\nАко проблемът остане, просто отговорете на този имейл.\n\nЕкипът по поддръжка на HomeTech"}
+{"output": {"summary": "HT Thermo 2 shows 'No Wi-Fi'; customer asks how to fix it.", "language": "bg", "refund_requested": false, "defect_reported": false, "answer_found_in_kb": true, "draft_reply": "Здравейте, Десислава!\n\nHT Thermo 2 работи само с Wi-Fi мрежи на 2.4 GHz. Моля, проверете дали рутерът ви излъчва мрежа на 2.4 GHz, след това задръжте бутона за меню 10 секунди, за да рестартирате настройката на Wi-Fi.\n\nАко проблемът остане, просто отговорете на този имейл.\n\nЕкипът по поддръжка на HomeTech"}}
 
 Customer (en): "Can I get 20% off my next order?"
-{"summary": "Customer asks for a 20% discount on a future order.", "language": "en", "refund_requested": false, "defect_reported": false, "answer_found_in_kb": false, "draft_reply": "Hi Desislava,\n\nThank you for your message! I've forwarded your question to a colleague, who will get back to you soon.\n\nThe HomeTech Support Team"}
+{"output": {"summary": "Customer asks for a 20% discount on a future order.", "language": "en", "refund_requested": false, "defect_reported": false, "answer_found_in_kb": false, "draft_reply": "Hi Desislava,\n\nThank you for your message! I've forwarded your question to a colleague, who will get back to you soon.\n\nThe HomeTech Support Team"}}
 ```
 
 ## User message template

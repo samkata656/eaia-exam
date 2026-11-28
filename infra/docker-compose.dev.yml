@@ -13,6 +13,10 @@ services:
   app:
     build: ../web
     ports: ["127.0.0.1:3000:3000"]
+    environment:
+      # Real Turnstile keys are bound to hometech.samkobuilds.com – use Cloudflare's always-pass test keys locally.
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
   n8n:
     build:
       context: ..

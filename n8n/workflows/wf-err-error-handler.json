@@ -1,7 +1,7 @@
 {
   "id": "htWfError000001",
   "name": "HT · WF-ERR Error handler",
-  "active": false,
+  "active": true,
   "nodes": [
     {
       "id": "b596a04b-f5d5-e052-2b4d-e17e40a35be6",
