@@ -159,7 +159,7 @@ docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml --env
 
 | Requirement | How |
 |---|---|
-| Server | DO droplet, Frankfurt (EU), Ubuntu LTS, created with [`infra/cloud-init.yaml`](infra/cloud-init.yaml): `deploy` user, SSH key only, root & password login disabled, unattended security upgrades |
+| Server | DO droplet, Amsterdam `ams3` (EU), Ubuntu 24.04 LTS, created with [`infra/cloud-init.yaml`](infra/cloud-init.yaml): `deploy` user, SSH key only, root & password login disabled, unattended security upgrades |
 | Firewall | DO **Cloud Firewall** – see [`infra/FIREWALL.md`](infra/FIREWALL.md): 80/443 all, 22 + 9443 only my IP, 81 closed (NPM admin via SSH tunnel), everything else closed |
 | Containers | one compose stack [`infra/docker-compose.yml`](infra/docker-compose.yml): app, migrate (one-shot), Postgres + pgvector, n8n, NGINX Proxy Manager, backup. **Only NPM publishes ports**; Postgres is on an `internal` network; data in named volumes; app/n8n/backup run as non-root, app has a read-only root FS |
 | Portainer | standalone ([`infra/portainer/docker-compose.yml`](infra/portainer/docker-compose.yml)) – deliberately *outside* the app stack so "Update the stack / re-pull" never restarts Portainer mid-release |

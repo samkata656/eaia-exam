@@ -1,6 +1,6 @@
 #cloud-config
 # Reference cloud-init used for the droplet (DigitalOcean -> Create Droplet -> Advanced -> User data).
-# Region: Frankfurt (fra1), Ubuntu 24.04 LTS, SSH-key authentication only.
+# Region: an EU region (this droplet: Amsterdam, ams3), Ubuntu 24.04 LTS, SSH-key authentication only.
 # Replace the ssh_authorized_keys entry with your own PUBLIC key before using it.
 disable_root: true
 ssh_pwauth: false
