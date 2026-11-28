@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+/* samkoBuilds visual system – Charcoal Core base, Signal Orange accent (~10%), Montserrat + JetBrains Mono */
+@theme {
+  --color-core: #0d0d0f;
+  --color-ch-900: #17171b;
+  --color-ch-800: #232328;
+  --color-ch-700: #2e2e35;
+  --color-ch-500: #55555f;
+  --color-ch-300: #8c8c96;
+  --color-paper: #f2efe9;
+  --color-signal: #ff6b35;
+  --color-signal-blue: #4da6ff;
+  --color-ok: #3fb878;
+  --color-warn: #f2b705;
+  --color-err: #e5484d;
+
+  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --ease-signal: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-core);
+  color: var(--color-paper);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-weight: 300; /* Montserrat Light – the samkoBuilds body default */
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-signal) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal-blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* eyebrow / caption labels */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-ch-300);
+}
+
+/* ---------- triage pipeline animation ---------- */
+@keyframes ht-pulse-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes ht-row-flash {
+  0% { background-color: color-mix(in srgb, var(--color-signal) 18%, transparent); }
+  100% { background-color: transparent; }
+}
+@keyframes ht-dash {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes ht-idle-drift {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: calc(-1 * var(--ht-len)); }
+}
+.ht-idle-drift {
+  animation: ht-idle-drift 14s linear infinite;
+}
+.ht-row-flash {
+  animation: ht-row-flash 1.6s var(--ease-signal);
+}
+.ht-node-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ht-pulse-ring 1.4s var(--ease-signal) infinite;
+}
+.ht-flow-dash {
+  stroke-dasharray: 4 8;
+  animation: ht-dash 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .ht-node-ring,
+  .ht-flow-dash {
+    animation: none !important;
+  }
+}

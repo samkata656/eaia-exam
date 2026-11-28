@@ -1,0 +1,133 @@
+# HomeTech Smart Support Desk – production stack
+# Deployed as a Portainer stack (Git repository, compose path: infra/docker-compose.yml).
+#  * Stack variables set in Portainer: APP_VERSION (image tag, e.g. 1.0.0), ENV_DIR (default /opt/hometech/env)
+#  * Secrets live in ${ENV_DIR}/*.env on the server (chmod 600), one file per service (least privilege).
+#  * Only NGINX Proxy Manager publishes ports. Postgres and n8n are reachable only on internal networks.
+name: hometech
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: ghcr.io/samkata656/eaia-exam-postgres:${APP_VERSION:-main}
+    restart: unless-stopped
+    env_file: ${ENV_DIR:-/opt/hometech/env}/postgres.env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d hometech"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    logging: *logging
+
+  migrate:
+    # One-shot: applies Drizzle migrations, DB grants and seed data, then exits.
+    image: ghcr.io/samkata656/eaia-exam:${APP_VERSION:-main}
+    command: ["node", "scripts/migrate.mjs"]
+    env_file: ${ENV_DIR:-/opt/hometech/env}/app.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+    restart: "no"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  app:
+    image: ghcr.io/samkata656/eaia-exam:${APP_VERSION:-main}
+    restart: unless-stopped
+    env_file: ${ENV_DIR:-/opt/hometech/env}/app.env
+    environment:
+      APP_VERSION: ${APP_VERSION:-main}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - uploads:/data/uploads
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    networks: [edge, backend]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: *logging
+
+  n8n:
+    image: ghcr.io/samkata656/eaia-exam-n8n:${APP_VERSION:-main}
+    restart: unless-stopped
+    env_file: ${ENV_DIR:-/opt/hometech/env}/n8n.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - uploads:/data/uploads:ro
+    security_opt: ["no-new-privileges:true"]
+    networks: [edge, backend]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    logging: *logging
+
+  npm:
+    image: jc21/nginx-proxy-manager:2.17.1
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      # Admin UI only on the droplet's loopback -> ssh -L 81:localhost:81 deploy@<ip>
+      - "127.0.0.1:81:81"
+    environment:
+      DISABLE_IPV6: "true"
+    volumes:
+      - npm_data:/data
+      - npm_letsencrypt:/etc/letsencrypt
+    networks: [edge]
+    logging: *logging
+
+  backup:
+    # Nightly pg_dump of both databases -> /backups (7-day rotation) -> DigitalOcean Spaces (rclone)
+    image: ghcr.io/samkata656/eaia-exam-backup:${APP_VERSION:-main}
+    restart: unless-stopped
+    env_file: ${ENV_DIR:-/opt/hometech/env}/backup.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - backups:/backups
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend, egress]
+    logging: *logging
+
+networks:
+  edge: {}
+  egress: {}
+  backend:
+    internal: true
+
+volumes:
+  pgdata: {}
+  n8n_data: {}
+  uploads: {}
+  npm_data: {}
+  npm_letsencrypt: {}
+  backups: {}

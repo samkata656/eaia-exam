@@ -1,0 +1,30 @@
+# secrets
+.env
+.env.*
+!.env.example
+infra/env/*.env
+!infra/env/*.env.example
+infra/.env
+infra/dev.env
+
+# deps / build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# local data
+backups/
+*.dump
+*.sql.gz
+
+# os / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.uploads/

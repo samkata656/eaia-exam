@@ -1,0 +1,25 @@
+# Local development override – builds every image locally, exposes ports on 127.0.0.1 only,
+# and keeps NPM + backup off unless their profile is requested.
+#
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml --env-file infra/dev.env up -d --build
+services:
+  postgres:
+    build: ./postgres
+    # `backend` is internal (no published ports possible) – join `edge` too, dev only.
+    networks: [backend, edge]
+    ports: ["127.0.0.1:5432:5432"]
+  migrate:
+    build: ../web
+  app:
+    build: ../web
+    ports: ["127.0.0.1:3000:3000"]
+  n8n:
+    build:
+      context: ..
+      dockerfile: infra/n8n/Dockerfile
+    ports: ["127.0.0.1:5678:5678"]
+  npm:
+    profiles: ["prod"]
+  backup:
+    build: ./backup
+    profiles: ["backup"]
