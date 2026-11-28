@@ -234,6 +234,35 @@
       "parameters": {
         "jsCode": "return [{ json: { ok: true, source: 'hometech-handbook', chunks: $input.all().length } }];"
       }
+    },
+    {
+      "id": "236f0562-b051-6e23-c116-9cd9fd1445b7",
+      "name": "Handbook has sections?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        600,
+        260
+      ],
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 2,
+        "output": "={{ /^## /m.test(String($json.markdown || '')) ? 0 : 1 }}"
+      }
+    },
+    {
+      "id": "7022061a-f9a9-979a-2f72-f61126e8a6ee",
+      "name": "Stop: handbook empty",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        820,
+        360
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "Handbook has no '## ' sections – nothing was ingested and the existing knowledge base was kept. Check n8n/kb/handbook.md."
+      }
     }
   ],
   "connections": {
@@ -274,7 +303,25 @@
       "main": [
         [
           {
+            "node": "Handbook has sections?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handbook has sections?": {
+      "main": [
+        [
+          {
             "node": "Delete old chunks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: handbook empty",
             "type": "main",
             "index": 0
           }

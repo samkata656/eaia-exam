@@ -236,7 +236,18 @@ return out.map((o, i) => ({ json: { ...o.json, chunk: i } }));`,
   w.link("Run manually", "Read handbook");
   w.link("Webhook (re-ingest)", "Read handbook");
   w.link("Read handbook", "File to text");
-  w.link("File to text", "Delete old chunks");
+  // Guard BEFORE the delete: an empty/broken handbook must never wipe the existing knowledge base.
+  w.add("Handbook has sections?", T.sw, 3.2, { mode: "expression", numberOutputs: 2, output: "={{ /^## /m.test(String($json.markdown || '')) ? 0 : 1 }}" }, [600, 260]);
+  w.add(
+    "Stop: handbook empty",
+    T.stop,
+    1,
+    { errorType: "errorMessage", errorMessage: "Handbook has no '## ' sections – nothing was ingested and the existing knowledge base was kept. Check n8n/kb/handbook.md." },
+    [820, 360],
+  );
+  w.link("File to text", "Handbook has sections?");
+  w.link("Handbook has sections?", "Delete old chunks", 0);
+  w.link("Handbook has sections?", "Stop: handbook empty", 1);
   w.link("Delete old chunks", "Split into sections");
   w.link("Split into sections", "Store in kb_documents");
   w.link("Store in kb_documents", "Result");
@@ -470,8 +481,7 @@ function buildAssistant() {
       jsCode: `const b = $input.first().json.body || {};
 const message = String(b.message || '').trim().slice(0, 2000);
 const sessionId = String(b.sessionId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
-if (!message || !sessionId) throw new Error('message and sessionId are required');
-return [{ json: { message, sessionId } }];`,
+return [{ json: { message, sessionId, valid: !!(message && sessionId) } }];`,
     },
     [220, 0],
   );
@@ -513,8 +523,22 @@ return [{ json: { message, sessionId } }];`,
   );
   w.add("Respond", T.respond, 1.5, respondJson("={{ { ok: true, answer: $json.output } }}", 200), [720, -60]);
   w.add("Respond: error", T.respond, 1.5, respondJson("={{ { ok: false, code: 'ASSISTANT_FAILED' } }}", 502), [720, 120]);
+  // Invalid request: answer the caller with a clear 400, then stop the run with Stop and Error
+  // so it lands in error_log and the Telegram alert via the Error Workflow.
+  w.add("Input valid?", T.sw, 3.2, { mode: "expression", numberOutputs: 2, output: "={{ $json.valid ? 0 : 1 }}" }, [340, 0]);
+  w.add("Respond: invalid", T.respond, 1.5, respondJson("={{ { ok: false, code: 'INVALID_REQUEST' } }}", 400), [460, 300]);
+  w.add(
+    "Stop: invalid request",
+    T.stop,
+    1,
+    { errorType: "errorMessage", errorMessage: "Manager assistant called without a message or sessionId – request rejected (400)." },
+    [680, 300],
+  );
   w.link("Webhook", "Validate");
-  w.link("Validate", "Manager assistant");
+  w.link("Validate", "Input valid?");
+  w.link("Input valid?", "Manager assistant", 0);
+  w.link("Input valid?", "Respond: invalid", 1);
+  w.link("Respond: invalid", "Stop: invalid request");
   w.ai("Assistant model", "Manager assistant", "ai_languageModel");
   w.ai("Chat memory", "Manager assistant", "ai_memory");
   w.ai("query_tickets_db", "Manager assistant", "ai_tool");
