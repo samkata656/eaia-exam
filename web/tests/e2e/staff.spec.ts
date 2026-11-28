@@ -20,7 +20,7 @@ test.describe("staff area", () => {
   test("wrong password shows a helpful error", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel("Email").fill("agent@hometech.example");
-    await page.getByLabel("Password").fill("definitely-wrong-password");
+    await page.getByLabel("Password", { exact: true }).fill("definitely-wrong-password");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByText("don't match a staff account")).toBeVisible();
   });
@@ -29,7 +29,7 @@ test.describe("staff area", () => {
     test.skip(!process.env.SEED_AGENT_PASSWORD, "SEED_AGENT_PASSWORD not set");
     await page.goto("/login");
     await page.getByLabel("Email").fill(process.env.SEED_AGENT_EMAIL ?? "agent@hometech.example");
-    await page.getByLabel("Password").fill(process.env.SEED_AGENT_PASSWORD!);
+    await page.getByLabel("Password", { exact: true }).fill(process.env.SEED_AGENT_PASSWORD!);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/dashboard/);
     await expect(page.getByRole("heading", { name: "Tickets" })).toBeVisible();
