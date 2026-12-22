@@ -1,5 +1,7 @@
 # HomeTech Smart Support Desk
 
+Read about this project on my portfolio: [HomeTech Support Desk](https://samkobuilds.com/projects/hometech-support-desk)
+
 AI support desk for **HomeTech**, an online shop for smart-home devices. A customer files a request; the system checks the
 order, screens the text for prompt injection, works out the department, sentiment and urgency, drafts a reply **only from the
 company handbook** (RAG), and applies the refund/warranty policy with deterministic rules – auto-answering the simple cases and
